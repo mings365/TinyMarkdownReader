@@ -205,6 +205,9 @@ IDWriteTextLayout* D2DRenderer::InlineLayout(const Vector<InlineItem>& items,flo
     IDWriteTextLayout* layout=nullptr;
     if(fullText.empty() || FAILED(m_dwriteFactory->CreateTextLayout(fullText.c_str(),(UINT32)fullText.length(),
         format?format:m_tfBody,width,10000,&layout)))return nullptr;
+    auto active=[&](const InlineItem& item){
+        return item.clickable() && (item.destination!=InlineItem::Local || !m_imageHeight);
+    };
     if(bold)layout->SetFontWeight(DWRITE_FONT_WEIGHT_BOLD,{0,UINT32_MAX});
     if(items.size()==1 && runs[0].image)alignment=1;
     if(alignment)layout->SetTextAlignment(alignment==1?DWRITE_TEXT_ALIGNMENT_CENTER:DWRITE_TEXT_ALIGNMENT_TRAILING);
@@ -218,7 +221,7 @@ IDWriteTextLayout* D2DRenderer::InlineLayout(const Vector<InlineItem>& items,flo
         case InlineType::Code: layout->SetFontFamilyName(L"Consolas",range);break;
         case InlineType::Image: if(runs[i].image)layout->SetInlineObject(runs[i].image.get(),range);break;
         case InlineType::Link:
-            if(items[i].clickable()){
+            if(active(items[i])){
                 layout->SetUnderline(TRUE,range);
                 if(m_brushLink)layout->SetDrawingEffect(m_brushLink,range);
             }
@@ -229,7 +232,7 @@ IDWriteTextLayout* D2DRenderer::InlineLayout(const Vector<InlineItem>& items,flo
     // Measure after styling, alignment and image sizing have finalized the line breaks.
     for(size_t i=0;i<items.size();++i){
         auto range=runs[i].range;
-        if(!range.length || !items[i].clickable())continue;
+        if(!range.length || !active(items[i]))continue;
         UINT32 count=0;
         layout->HitTestTextRange(range.startPosition,range.length,x,y,nullptr,0,&count);
         Vector<DWRITE_HIT_TEST_METRICS> metrics;metrics.resize(count);

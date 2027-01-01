@@ -35,7 +35,7 @@ public:
     }
 };
 
-static bool LocalImagePath(const WString& url,const WString& folder,WString& path){
+static bool LocalPath(WStringView url,const WString& folder,WString& path,bool image){
     WString name=url;
     if(name.length()>=8 && CompareStringOrdinal(name.c_str(),8,L"file:///",8,TRUE)==CSTR_EQUAL)
         name=name.view().substr(8);
@@ -43,6 +43,7 @@ static bool LocalImagePath(const WString& url,const WString& folder,WString& pat
     if(FAILED(UrlUnescapeW(name.data(),nullptr,nullptr,URL_UNESCAPE_INPLACE|URL_UNESCAPE_AS_UTF8)))return false;
     name.setLength(wcslen(name.c_str()));
     if(name.empty())return false;
+    if(!image && (name[0]==L'#' || StrPBrkW(name.c_str(),L"<>\"|?*")))return false;
     for(size_t i=0;i<name.length();++i)if(name[i]==L'/')name[i]=L'\\';
     bool absolute=name.length()>2 && name[1]==L':' && name[2]==L'\\' && PathGetDriveNumberW(name.c_str())>=0;
     if(!absolute && (name[0]==L'\\'))return false;
@@ -52,13 +53,28 @@ static bool LocalImagePath(const WString& url,const WString& folder,WString& pat
     if(PathIsUNCW(path.c_str()))return false;
     const wchar_t* ext=PathFindExtensionW(path.c_str());
     const wchar_t* types[]={L".png",L".jpg",L".jpeg",L".bmp",L".gif",L".tif",L".tiff"};
-    for(auto type:types)if(!lstrcmpiW(type,ext)){
+    const wchar_t* docs[]={L".pdf",L".epub",L".mp3",L".txt",L".md",L".markdown"};
+    bool allowed=false;
+    for(auto type:types)if(!lstrcmpiW(type,ext))allowed=true;
+    if(!image)for(auto type:docs)if(!lstrcmpiW(type,ext))allowed=true;
+    if(allowed){
         if(!absolute && folder.empty())path.clear();
         else path=AbsolutePath(path.c_str());
         return true;
     }
     return false;
 }
+bool LocalDocumentLink(WStringView url,WString* path,const wchar_t* document){
+    if(!url.length || url[0]==L'#')return false;
+    for(size_t i=0;i+2<url.length;i++)
+        if(url[i]==L'%' && url[i+1]==L'0' && url[i+2]==L'0')return false;
+    WString folder,local;
+    if(document && *document)folder=ParentFolder(AbsolutePath(document).c_str());
+    if(!LocalPath(url,folder,local,false))return false;
+    if(path)*path=static_cast<WString&&>(local);
+    return true;
+}
+
 void D2DRenderer::ClearImages(){
     m_images.clear();m_imageSlots.clear();m_bitmapBytes=0;m_clock=0;
 }
@@ -114,7 +130,7 @@ ID2D1Bitmap* D2DRenderer::ImageBitmap(size_t index){
 
 ComPtr<IDWriteInlineObject> D2DRenderer::LoadImageObject(const WString& url,float width,bool& allowed){
     WString path;
-    allowed=LocalImagePath(url,m_folder,path);
+    allowed=LocalPath(url.view(),m_folder,path,true);
     if(!m_renderTarget||!allowed||path.empty())return {};
     FileStamp stamp;
     if(!ReadStamp(path.c_str(),stamp)||!stamp.exists)return {};

@@ -61,6 +61,13 @@ int RunSelfTests(const wchar_t* reportPath) {
         test.check(images.size()==5 && images[0].type==InlineType::Image && images[0].extra.equals(L"D:/1.jpg") &&
             images[2].extra.equals(L"D:\\1.jpg") && images[4].extra.equals(L"./A (1).png"),
             "Image paths, balanced parentheses and compatibility syntax");
+        WString path;
+        test.check(LocalDocumentLink(L"./books/a%20b.PDF",&path,L"D:\\notes\\list.md") &&
+            path.equals(L"D:\\notes\\books\\a b.PDF") && LocalDocumentLink(L"file:///D:/story.epub") &&
+            LocalDocumentLink(L"../audio/test.mp3"),"Local document links resolve against the Markdown directory");
+        test.check(!LocalDocumentLink(L"file:///D:/a.exe") && !LocalDocumentLink(L"bad.pdf.lnk") &&
+            !LocalDocumentLink(L"javascript:bad.pdf") && !LocalDocumentLink(L"//server/share/a.pdf") &&
+            !LocalDocumentLink(L"a.exe%00.pdf") && !LocalDocumentLink(L"a.pdf:bad.mp3"),"Unsafe local targets stay plain");
         test.check(!IsWebLink(L"javascript:alert(1)")&&!IsWebLink(L"file:///D:/1.exe")&&
             !IsWebLink(L"https://example.com/bin%2eEXE?dl=1") && !IsWebLink(L"http://a/b.cmd") &&
             IsWebLink(L"HTTPS://example.com") && IsWebLink(L"http://example.org/path"),

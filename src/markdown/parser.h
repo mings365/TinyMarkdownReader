@@ -20,6 +20,7 @@ enum class InlineType {
     Image
 };
 
+bool LocalDocumentLink(WStringView url,WString* path=nullptr,const wchar_t* document=nullptr);
 bool IsWebLink(WStringView url);
 
 struct InlineItem {
@@ -28,13 +29,16 @@ struct InlineItem {
     WString extra;
     SourceSpan span;
 
-    static constexpr UINT None=UINT_MAX, Web=UINT_MAX-1;
+    static constexpr UINT None=UINT_MAX, Web=UINT_MAX-1, Local=UINT_MAX-2;
     UINT destination=None;
     bool strong=false;
     bool clickable() const {return destination!=None;}
     InlineItem(InlineType t, WStringView txt, SourceSpan sp = {}, WStringView ex = {})
         : type(t), text(txt), extra(ex), span(sp) {
-        if(t==InlineType::Link && IsWebLink(ex))destination=Web;
+        if(t==InlineType::Link){
+            if(IsWebLink(ex))destination=Web;
+            else if(LocalDocumentLink(ex))destination=Local;
+        }
     }
 };
 

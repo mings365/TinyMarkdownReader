@@ -106,6 +106,7 @@ bool BuildUpdate(const char* data,UINT length,const PdfLayout& pdf,Buffer& out){
     };
     out.add("\n");
     for(const auto& link:pdf.links){
+        if(link.target==InlineItem::Local)continue;
         bool anchor=link.url[0]==L'#';
         size_t dest=pageAt(link.destination);
         if(anchor && (link.destination<0||dest==pages.size()))continue;

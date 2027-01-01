@@ -34,7 +34,16 @@ int ProfileMarkdownFile(const wchar_t* path,const wchar_t* reportPath,bool whole
     HWND editor=CreateWindowExW(0,MSFTEDIT_CLASS,L"",WS_CHILD|ES_MULTILINE,0,0,900,650,host,nullptr,GetModuleHandleW(nullptr),nullptr);
     bool okay=editor&&SetEditorText(editor,document.text.c_str());stage("editor_load");
     {D2DRenderer renderer;okay=okay&&renderer.Initialize(host);stage("renderer_init");
-        if(okay){renderer.Resize(1000,700);renderer.UpdateLayout(blocks,1000,path);stage("layout");renderer.Render(host);stage("first_paint");okay=SUCCEEDED(renderer.GetLastDrawResult());}
+        if(okay){renderer.Resize(1000,700);renderer.UpdateLayout(blocks,1000,path);stage("layout");renderer.Render(host);stage("first_paint");okay=SUCCEEDED(renderer.GetLastDrawResult());
+            UINT local=0,found=0;
+            for(auto& link:renderer.Links())if(link.target==InlineItem::Local){
+                ++local;WString resolved;
+                if(!link.boxes.empty() && LocalDocumentLink(link.url.view(),&resolved,path) &&
+                   GetFileAttributesW(resolved.c_str())!=INVALID_FILE_ATTRIBUTES)++found;
+            }
+            char summary[100];DWORD written;
+            int len=wsprintfA(summary,"local_links=%u local_files_with_boxes=%u\r\n",local,found);
+            WriteFile(report,summary,len,&written,nullptr);}
     }
     if(editor)DestroyWindow(editor);if(host)DestroyWindow(host);if(rich)FreeLibrary(rich);CloseHandle(report);return okay?0:1;
 }

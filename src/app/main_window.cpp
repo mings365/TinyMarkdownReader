@@ -718,9 +718,19 @@ LRESULT CALLBACK MainWindow::CanvasWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARA
             auto link=render.HitTestLink(GET_X_LPARAM(lp),GET_Y_LPARAM(lp));
             bool click=link && !render.HasSelection() && self->m_pressedLink.equals(link->url);
             WString url=click?link->url.c_str():L"";
+            bool linkIsLocal=click && link->target==InlineItem::Local;
             float dest=click?link->destination:-1;
             ReleaseCapture();
             if(dest>=0){render.SetScrollY(dest);UpdateScroll(hwnd,render);}
+            else if(click && linkIsLocal){
+                WString path;
+                if(LocalDocumentLink(url.view(),&path,self->Document().filePath.c_str())){
+                    DWORD attrs=path.empty()?INVALID_FILE_ATTRIBUTES:GetFileAttributesW(path.c_str());
+                    if(attrs==INVALID_FILE_ATTRIBUTES || (attrs&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT)) ||
+                       (INT_PTR)ShellExecuteW(hwnd,L"open",path.c_str(),nullptr,nullptr,SW_SHOWNORMAL)<=32)
+                        ErrorBox(hwnd,Tr(L"无法打开本地文件，请检查文档位置、文件路径和默认应用。",L"Cannot open local file. Check the document location, file path and default app."));
+                }
+            }
             else if(IsWebLink(url.view()) && (INT_PTR)ShellExecuteW(hwnd,L"open",url.c_str(),nullptr,nullptr,SW_SHOWNORMAL)<=32)
                 ErrorBox(hwnd,Tr(L"无法打开网页。",L"Could not open the web page."));
         }

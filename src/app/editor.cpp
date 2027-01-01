@@ -234,7 +234,7 @@ LRESULT CALLBACK LinkProc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp){
             if(!BuildMarkdownLink(d->title,d->address,d->result)){SetWindowTextW(d->error,Tr(L"请填写文字与地址；暂不支持换行或方括号。",L"Enter text and an address without line breaks or square brackets."));return 0;}
             size_t start=d->title.length()+3;
             auto address=d->result.view().substr(start,d->result.length()-start-1);
-            if(!IsWebLink(address) && !(address.length>1 && address[0]==L'#') &&
+            if(!IsWebLink(address) && !LocalDocumentLink(address) && !(address.length>1 && address[0]==L'#') &&
                MessageBoxW(hwnd,Tr(L"该地址只会显示为普通文字。仍要插入吗？",L"This address will appear as plain text. Insert anyway?"),
                 L"Tiny Markdown Reader",MB_YESNO|MB_ICONINFORMATION|MB_DEFBUTTON2)!=IDYES)return 0;
             d->accepted=true;DestroyWindow(hwnd);return 0;
